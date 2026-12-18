@@ -6,7 +6,8 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
-import { getMembers, updateMember, deleteMember } from '@/actions/member.actions';
+import { getMembers, updateMember, deleteMember, bulkUpdateMemberStatus } from '@/actions/member.actions';
+import { downloadCsv } from '@/lib/csv';
 import type { MemberData } from '@/types';
 
 const MEMBER_TYPE_LABELS: Record<MemberData['type'], string> = {
@@ -128,6 +129,57 @@ export default function MembersPage() {
   };
 
   const totalPages = Math.ceil(totalCount / limit);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === members.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(members.map((m) => m._id!).filter(Boolean));
+    }
+  };
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkStatus = async (status: 'active' | 'inactive' | 'suspended') => {
+    if (!selectedIds.length) return;
+    setActionLoading(`bulk-${status}`);
+    try {
+      const res = await bulkUpdateMemberStatus(selectedIds, status);
+      if (res.success) {
+        toast('success', res.message || 'Members updated.');
+        setSelectedIds([]);
+        fetchMembers();
+      } else {
+        toast('error', res.error || 'Bulk update failed.');
+      }
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!members.length) return;
+    downloadCsv(
+      `members-page-${page}.csv`,
+      ['Membership ID', 'Full Name', 'Email', 'Org Email', 'Tier', 'Status', 'Institution', 'Joined'],
+      members.map((m) => [
+        m.membershipId,
+        m.fullName,
+        m.email,
+        m.orgEmail || '',
+        MEMBER_TYPE_LABELS[m.type],
+        m.status,
+        m.institution,
+        m.joinedAt ? new Date(m.joinedAt).toISOString() : '',
+      ])
+    );
+    toast('success', 'Exported current members view to CSV.');
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -141,14 +193,19 @@ export default function MembersPage() {
             {totalCount} total members • Last refreshed: {lastRefreshed.toLocaleTimeString()}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => { setLoading(true); fetchMembers(); }}
-          loading={loading}
-        >
-          ↻ Refresh
-        </Button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={!members.length}>
+            Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setLoading(true); fetchMembers(); }}
+            loading={loading}
+          >
+            ↻ Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -218,9 +275,36 @@ export default function MembersPage() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
+            {selectedIds.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', padding: '0.75rem 1rem', marginBottom: '0.75rem', borderRadius: '8px', background: 'var(--color-info-bg)', border: '1px solid var(--color-border)' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                  {selectedIds.length} selected
+                </span>
+                <Button size="sm" variant="primary" onClick={() => handleBulkStatus('active')} loading={actionLoading === 'bulk-active'}>
+                  Set Active
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => handleBulkStatus('inactive')} loading={actionLoading === 'bulk-inactive'}>
+                  Set Inactive
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => handleBulkStatus('suspended')} loading={actionLoading === 'bulk-suspended'}>
+                  Suspend
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+                  Clear
+                </Button>
+              </div>
+            )}
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
               <thead>
                 <tr style={{ background: 'var(--color-bg-secondary)', textAlign: 'left' }}>
+                  <th style={{ padding: '0.75rem 0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+                    <input
+                      type="checkbox"
+                      checked={members.length > 0 && selectedIds.length === members.length}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all members"
+                    />
+                  </th>
                   {['Member', 'Membership ID', 'Type', 'Status', 'Joined', 'Actions'].map((h) => (
                     <th
                       key={h}
@@ -248,6 +332,14 @@ export default function MembersPage() {
                       borderBottom: '1px solid var(--color-border)',
                     }}
                   >
+                    <td style={{ padding: '0.875rem 0.75rem' }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(member._id && selectedIds.includes(member._id))}
+                        onChange={() => member._id && toggleSelectRow(member._id)}
+                        aria-label={`Select ${member.fullName}`}
+                      />
+                    </td>
                     <td style={{ padding: '0.875rem 1rem' }}>
                       <p style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>{member.fullName}</p>
                       <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>{member.email}</p>

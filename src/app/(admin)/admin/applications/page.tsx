@@ -12,8 +12,10 @@ import {
   deleteApplication,
   markApplicationAsRead,
   retryApplicationEmail,
+  bulkUpdateApplicationStatus,
 } from '@/actions/application.actions';
 import { createMemberFromApplication } from '@/actions/member.actions';
+import { downloadCsv } from '@/lib/csv';
 
 type ApplicationStatus = 'draft' | 'submitted' | 'under_review' | 'interview' | 'approved' | 'rejected';
 type ApplicationType = 'student' | 'collaborator' | 'professional' | 'senior' | 'fellow' | 'distinguished_fellow';
@@ -258,6 +260,57 @@ export default function ApplicationsPage() {
 
   const totalPages = Math.ceil(totalCount / limit);
   const unreadCount = applications.filter((a) => !a.isAdminRead).length;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === applications.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(applications.map((a) => a._id));
+    }
+  };
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkStatus = async (status: 'under_review' | 'interview' | 'approved' | 'rejected') => {
+    if (!selectedIds.length) return;
+    setActionLoading(`bulk-${status}`);
+    try {
+      const res = await bulkUpdateApplicationStatus(selectedIds, status);
+      if (res.success) {
+        toast('success', res.message || 'Applications updated.');
+        setSelectedIds([]);
+        fetchApplications();
+      } else {
+        toast('error', res.error || 'Bulk update failed.');
+      }
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!applications.length) return;
+    downloadCsv(
+      `applications-page-${page}.csv`,
+      ['ID', 'Full Name', 'Email', 'Type', 'Status', 'Institution', 'Designation', 'Submitted At'],
+      applications.map((a) => [
+        a._id,
+        a.fullName,
+        a.email,
+        TYPE_LABELS[a.type],
+        STATUS_LABELS[a.status],
+        a.institution,
+        a.designation,
+        new Date(a.createdAt).toISOString(),
+      ])
+    );
+    toast('success', 'Exported current applications view to CSV.');
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -271,14 +324,19 @@ export default function ApplicationsPage() {
             {totalCount} total • {unreadCount} unread • Last refreshed: {lastRefreshed.toLocaleTimeString()}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => { setLoading(true); fetchApplications(); }}
-          loading={loading}
-        >
-          ↻ Refresh
-        </Button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={!applications.length}>
+            Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setLoading(true); fetchApplications(); }}
+            loading={loading}
+          >
+            ↻ Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -355,9 +413,36 @@ export default function ApplicationsPage() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
+            {selectedIds.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', padding: '0.75rem 1rem', marginBottom: '0.75rem', borderRadius: '8px', background: 'var(--color-info-bg)', border: '1px solid var(--color-border)' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                  {selectedIds.length} selected
+                </span>
+                <Button size="sm" variant="outline" onClick={() => handleBulkStatus('under_review')} loading={actionLoading === 'bulk-under_review'}>
+                  Mark Under Review
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => handleBulkStatus('approved')} loading={actionLoading === 'bulk-approved'}>
+                  Approve Selected
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => handleBulkStatus('rejected')} loading={actionLoading === 'bulk-rejected'}>
+                  Reject Selected
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+                  Clear
+                </Button>
+              </div>
+            )}
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
               <thead>
                 <tr style={{ background: 'var(--color-bg-secondary)', textAlign: 'left' }}>
+                  <th style={{ padding: '0.75rem 0.75rem', borderBottom: '1px solid var(--color-border)' }}>
+                    <input
+                      type="checkbox"
+                      checked={applications.length > 0 && selectedIds.length === applications.length}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all applications"
+                    />
+                  </th>
                   {['Applicant', 'Type', 'Status', 'Email Status', 'Date', 'Actions'].map((h) => (
                     <th
                       key={h}
@@ -386,6 +471,14 @@ export default function ApplicationsPage() {
                       transition: 'background 0.15s ease',
                     }}
                   >
+                    <td style={{ padding: '0.875rem 0.75rem' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(app._id)}
+                        onChange={() => toggleSelectRow(app._id)}
+                        aria-label={`Select ${app.fullName}`}
+                      />
+                    </td>
                     <td style={{ padding: '0.875rem 1rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         {!app.isAdminRead && (

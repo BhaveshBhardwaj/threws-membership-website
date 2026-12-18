@@ -382,6 +382,70 @@ export async function getUnreadApplicationsCount(): Promise<ApiResponse<number>>
   }
 }
 
+export async function bulkUpdateApplicationStatus(
+  ids: string[],
+  status: "under_review" | "interview" | "approved" | "rejected"
+): Promise<ApiResponse<{ updatedCount: number }>> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    if (!ids.length) {
+      return { success: false, error: "No applications selected" };
+    }
+
+    await dbConnect();
+
+    const result = await Application.updateMany(
+      { _id: { $in: ids } },
+      {
+        $set: {
+          status,
+          reviewedBy: session.user.id,
+          reviewedAt: new Date(),
+          isAdminRead: true,
+        },
+      }
+    );
+
+    return {
+      success: true,
+      data: { updatedCount: result.modifiedCount },
+      message: `Updated ${result.modifiedCount} application(s) to ${status.replace(/_/g, " ")}.`,
+    };
+  } catch (error) {
+    console.error("bulkUpdateApplicationStatus error:", error);
+    return { success: false, error: "Failed to bulk update applications" };
+  }
+}
+
+export async function markAllApplicationsAsRead(): Promise<ApiResponse<{ updatedCount: number }>> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    await dbConnect();
+
+    const result = await Application.updateMany(
+      { isAdminRead: false },
+      { $set: { isAdminRead: true } }
+    );
+
+    return {
+      success: true,
+      data: { updatedCount: result.modifiedCount },
+      message: `Marked ${result.modifiedCount} application(s) as read.`,
+    };
+  } catch (error) {
+    console.error("markAllApplicationsAsRead error:", error);
+    return { success: false, error: "Failed to mark applications as read" };
+  }
+}
+
 /* ────────────── Public: Track Application Status ────────────────────── */
 
 export interface ApplicationStatusSnapshot {
