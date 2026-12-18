@@ -20,6 +20,7 @@ import {
 
 import { getPortalData } from '@/actions/auth.actions';
 import { updateMemberProfile } from '@/actions/member.actions';
+import DigitalCredentialCard from '@/components/membership/DigitalCredentialCard';
 import ImageUpload from '@/components/ui/ImageUpload';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -81,7 +82,7 @@ export default function MemberPortalPage() {
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'credentials' | 'profile'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [profile, setProfile] = useState({
     bio: '',
@@ -238,6 +239,14 @@ export default function MemberPortalPage() {
             </button>
             <button
               type="button"
+              className={activeTab === 'credentials' ? styles.tabActive : ''}
+              onClick={() => setActiveTab('credentials')}
+              disabled={!member}
+            >
+              Digital ID &amp; Certificate
+            </button>
+            <button
+              type="button"
               className={activeTab === 'profile' ? styles.tabActive : ''}
               onClick={() => setActiveTab('profile')}
               disabled={!member}
@@ -246,7 +255,11 @@ export default function MemberPortalPage() {
             </button>
           </div>
 
-          {activeTab === 'overview' ? (
+          {activeTab === 'credentials' && member ? (
+            <div className={styles.card}>
+              <DigitalCredentialCard member={member} />
+            </div>
+          ) : activeTab === 'overview' ? (
             <div className={styles.overview}>
               <div className={styles.card}>
                 <div className={styles.cardHeader}>

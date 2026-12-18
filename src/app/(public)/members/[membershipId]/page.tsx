@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import dbConnect from '@/lib/db';
 import { ORG } from '@/lib/site-content';
 import Member from '@/models/Member';
+import PublicMemberQr from '@/components/membership/PublicMemberQr';
 
 import styles from './page.module.css';
 
@@ -165,6 +166,7 @@ export default async function MemberPublicProfilePage({ params }: PageProps) {
               This page is served through the official {ORG.name} directory and can be referenced at{' '}
               <Link href={publicUrl}>{publicUrl}</Link>.
             </p>
+            <PublicMemberQr membershipId={member.membershipId} />
           </article>
         </section>
       </div>
