@@ -68,6 +68,7 @@ export const Footer = () => {
             <h3 className={styles.heading}>Membership</h3>
             <ul className={styles.linkList}>
               <li><Link href="/membership" className={styles.link}>Compare Tiers</Link></li>
+              <li><Link href="/membership/status" className={styles.link}>Track Application</Link></li>
               <li><Link href="/membership/student" className={styles.link}>Student Researcher</Link></li>
               <li><Link href="/membership/senior" className={styles.link}>Senior Member</Link></li>
               <li><Link href="/membership/fellow" className={styles.link}>Fellow (F.Res)</Link></li>
