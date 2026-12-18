@@ -7,7 +7,14 @@ import Badge from "@/components/ui/Badge";
 import Toast from "@/components/ui/Toast";
 import Loader from "@/components/ui/Loader";
 import Table from "@/components/ui/Table";
-import { getNewsletterSubscribers, toggleNewsletterSubscription } from "@/actions/newsletter.actions";
+import Modal from "@/components/ui/Modal";
+import Input from "@/components/ui/Input";
+import Textarea from "@/components/ui/Textarea";
+import {
+  getNewsletterSubscribers,
+  sendNewsletterBroadcast,
+  toggleNewsletterSubscription,
+} from "@/actions/newsletter.actions";
 
 interface Subscriber {
   _id: string;
@@ -21,6 +28,10 @@ export default function NewsletterSubscribersPage() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
+  const [isComposeOpen, setIsComposeOpen] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [content, setContent] = useState("");
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -67,6 +78,24 @@ export default function NewsletterSubscribersPage() {
       showToast("Something went wrong", "error");
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleSendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    try {
+      const res = await sendNewsletterBroadcast(subject, content);
+      if (res.success) {
+        showToast(res.message || "Broadcast sent successfully", "success");
+        setIsComposeOpen(false);
+        setSubject("");
+        setContent("");
+      } else {
+        showToast(res.error || "Failed to send broadcast", "error");
+      }
+    } finally {
+      setSending(false);
     }
   };
 
@@ -145,11 +174,16 @@ export default function NewsletterSubscribersPage() {
           </p>
         </div>
         
-        {subscribers.length > 0 && (
-          <Button onClick={exportCSV} variant="outline">
-            📥 Export Email List (CSV)
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          <Button onClick={() => setIsComposeOpen(true)} variant="primary">
+            Compose Broadcast
           </Button>
-        )}
+          {subscribers.length > 0 && (
+            <Button onClick={exportCSV} variant="outline">
+              📥 Export Email List (CSV)
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -161,6 +195,43 @@ export default function NewsletterSubscribersPage() {
           <Table columns={columns} data={tableData} />
         )}
       </Card>
+
+      <Modal
+        isOpen={isComposeOpen}
+        onClose={() => setIsComposeOpen(false)}
+        title="Compose Newsletter Broadcast"
+      >
+        <form onSubmit={handleSendBroadcast} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <p style={{ fontSize: "0.875rem", color: "var(--color-text-secondary)" }}>
+            This message will be emailed to all{" "}
+            <strong>{subscribers.filter((s) => s.isActive).length}</strong> active subscribers with an automatic
+            one-click unsubscribe footer.
+          </p>
+          <Input
+            label="Subject"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="e.g. Westbridge Research Quarterly Digest"
+            required
+          />
+          <Textarea
+            label="Newsletter Content"
+            rows={6}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="Write your announcement, conference call, or research digest..."
+            required
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+            <Button type="button" variant="ghost" onClick={() => setIsComposeOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={sending}>
+              Send Broadcast
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
