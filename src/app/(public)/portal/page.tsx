@@ -21,6 +21,7 @@ import {
 import { getPortalData } from '@/actions/auth.actions';
 import { updateMemberProfile } from '@/actions/member.actions';
 import DigitalCredentialCard from '@/components/membership/DigitalCredentialCard';
+import MemberProjectsPanel from '@/components/membership/MemberProjectsPanel';
 import ImageUpload from '@/components/ui/ImageUpload';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -82,7 +83,7 @@ export default function MemberPortalPage() {
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'credentials' | 'profile'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'credentials' | 'projects' | 'profile'>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [profile, setProfile] = useState({
     bio: '',
@@ -247,6 +248,14 @@ export default function MemberPortalPage() {
             </button>
             <button
               type="button"
+              className={activeTab === 'projects' ? styles.tabActive : ''}
+              onClick={() => setActiveTab('projects')}
+              disabled={!member}
+            >
+              Research Projects
+            </button>
+            <button
+              type="button"
               className={activeTab === 'profile' ? styles.tabActive : ''}
               onClick={() => setActiveTab('profile')}
               disabled={!member}
@@ -258,6 +267,10 @@ export default function MemberPortalPage() {
           {activeTab === 'credentials' && member ? (
             <div className={styles.card}>
               <DigitalCredentialCard member={member} />
+            </div>
+          ) : activeTab === 'projects' && member ? (
+            <div className={styles.card}>
+              <MemberProjectsPanel />
             </div>
           ) : activeTab === 'overview' ? (
             <div className={styles.overview}>
