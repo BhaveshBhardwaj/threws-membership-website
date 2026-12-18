@@ -79,7 +79,12 @@ export default function ConferencesPage() {
             </ul>
           </Card>
 
-          <div style={{ textAlign: 'center', marginTop: '2.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap', marginTop: '2.5rem' }}>
+            <Link href="/events">
+              <Button variant="outline" size="lg" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Calendar size={18} /> View Events Calendar
+              </Button>
+            </Link>
             <Link href="/contact">
               <Button variant="primary" size="lg" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                 Conference inquiries <ArrowRight size={18} />

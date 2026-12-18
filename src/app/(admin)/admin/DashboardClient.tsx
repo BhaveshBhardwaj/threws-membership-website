@@ -5,7 +5,7 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
-import { markApplicationAsRead, retryApplicationEmail, getUnreadApplicationsCount } from "@/actions/application.actions";
+import { markApplicationAsRead, markAllApplicationsAsRead, retryApplicationEmail, getUnreadApplicationsCount } from "@/actions/application.actions";
 
 interface ApplicationFeedItem {
   _id: string;
@@ -111,6 +111,24 @@ export default function DashboardClient({
     }
   };
 
+  const handleMarkAllRead = async () => {
+    try {
+      setLoadingActionId("mark-all-read");
+      const res = await markAllApplicationsAsRead();
+      if (res.success) {
+        setApps((prev) => prev.map((app) => ({ ...app, isAdminRead: true })));
+        setUnreadCount(0);
+        showToast(res.message || "All applications marked as read", "success");
+      } else {
+        showToast(res.error || "Failed to mark all as read", "error");
+      }
+    } catch {
+      showToast("Something went wrong", "error");
+    } finally {
+      setLoadingActionId(null);
+    }
+  };
+
   const handleRetryEmail = async (id: string) => {
     try {
       setLoadingActionId(`email-${id}`);
@@ -163,14 +181,26 @@ export default function DashboardClient({
             Live Dashboard • Last updated: {lastRefreshed.toLocaleTimeString()} • Auto-refreshes every 30s
           </span>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={refreshUnreadCount}
-          loading={refreshing}
-        >
-          ↻ Refresh Now
-        </Button>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          {unreadCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleMarkAllRead}
+              loading={loadingActionId === "mark-all-read"}
+            >
+              Mark All Read
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={refreshUnreadCount}
+            loading={refreshing}
+          >
+            ↻ Refresh Now
+          </Button>
+        </div>
       </div>
 
       {/* Dynamic Summary Cards */}

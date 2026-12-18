@@ -382,3 +382,140 @@ export async function getUnreadApplicationsCount(): Promise<ApiResponse<number>>
   }
 }
 
+export async function bulkUpdateApplicationStatus(
+  ids: string[],
+  status: "under_review" | "interview" | "approved" | "rejected"
+): Promise<ApiResponse<{ updatedCount: number }>> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    if (!ids.length) {
+      return { success: false, error: "No applications selected" };
+    }
+
+    await dbConnect();
+
+    const result = await Application.updateMany(
+      { _id: { $in: ids } },
+      {
+        $set: {
+          status,
+          reviewedBy: session.user.id,
+          reviewedAt: new Date(),
+          isAdminRead: true,
+        },
+      }
+    );
+
+    return {
+      success: true,
+      data: { updatedCount: result.modifiedCount },
+      message: `Updated ${result.modifiedCount} application(s) to ${status.replace(/_/g, " ")}.`,
+    };
+  } catch (error) {
+    console.error("bulkUpdateApplicationStatus error:", error);
+    return { success: false, error: "Failed to bulk update applications" };
+  }
+}
+
+export async function markAllApplicationsAsRead(): Promise<ApiResponse<{ updatedCount: number }>> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    await dbConnect();
+
+    const result = await Application.updateMany(
+      { isAdminRead: false },
+      { $set: { isAdminRead: true } }
+    );
+
+    return {
+      success: true,
+      data: { updatedCount: result.modifiedCount },
+      message: `Marked ${result.modifiedCount} application(s) as read.`,
+    };
+  } catch (error) {
+    console.error("markAllApplicationsAsRead error:", error);
+    return { success: false, error: "Failed to mark applications as read" };
+  }
+}
+
+/* ────────────── Public: Track Application Status ────────────────────── */
+
+export interface ApplicationStatusSnapshot {
+  id: string;
+  type: IApplication["type"];
+  status: IApplication["status"];
+  fullName: string;
+  institution: string;
+  createdAt: string;
+  reviewedAt?: string | null;
+}
+
+export async function trackApplicationStatus(
+  applicationId: string,
+  email: string
+): Promise<ApiResponse<ApplicationStatusSnapshot>> {
+  try {
+    const headersList = await headers();
+    const ip = getClientIp(headersList);
+    const limit = rateLimit(ip, "form");
+
+    if (!limit.success) {
+      return {
+        success: false,
+        error: `Too many requests. Please try again in ${Math.ceil(limit.resetMs / 1000)} seconds.`,
+      };
+    }
+
+    const cleanId = applicationId.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!/^[a-f\d]{24}$/i.test(cleanId)) {
+      return { success: false, error: "Please enter a valid 24-character Application Reference ID." };
+    }
+    if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      return { success: false, error: "Please enter a valid email address." };
+    }
+
+    await dbConnect();
+
+    const application = await Application.findOne({
+      _id: cleanId,
+      email: cleanEmail,
+    })
+      .select("type status fullName institution createdAt reviewedAt")
+      .lean();
+
+    if (!application) {
+      return {
+        success: false,
+        error: "No application matched that Reference ID and email combination.",
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        id: application._id.toString(),
+        type: application.type,
+        status: application.status,
+        fullName: application.fullName,
+        institution: application.institution,
+        createdAt: new Date(application.createdAt).toISOString(),
+        reviewedAt: application.reviewedAt ? new Date(application.reviewedAt).toISOString() : null,
+      },
+    };
+  } catch (error) {
+    console.error("trackApplicationStatus error:", error);
+    return { success: false, error: "Unable to check application status right now." };
+  }
+}
+
+

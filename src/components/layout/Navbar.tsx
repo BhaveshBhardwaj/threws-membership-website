@@ -17,6 +17,8 @@ const navLinks = [
   { label: 'About', href: '/about' },
   { label: 'Membership', href: '/membership' },
   { label: 'Conferences', href: '/conferences' },
+  { label: 'Events', href: '/events' },
+  { label: 'Projects', href: '/projects' },
   { label: 'Blog', href: '/blog' },
   { label: 'Members', href: '/members' },
   { label: 'Contact', href: '/contact' },

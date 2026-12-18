@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Award, BookOpen, Briefcase, Calendar, ExternalLink, Globe, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -6,6 +7,7 @@ import { notFound } from 'next/navigation';
 import dbConnect from '@/lib/db';
 import { ORG } from '@/lib/site-content';
 import Member from '@/models/Member';
+import PublicMemberQr from '@/components/membership/PublicMemberQr';
 
 import styles from './page.module.css';
 
@@ -18,6 +20,44 @@ interface PageProps {
 function safeExternalUrl(value?: string, prefix = 'https://') {
   if (!value) return null;
   return value.startsWith('http') ? value : `${prefix}${value}`;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { membershipId } = await params;
+  try {
+    await dbConnect();
+    const member = await Member.findOne({
+      membershipId: { $regex: new RegExp(`^${membershipId}$`, 'i') },
+      status: 'active',
+    })
+      .select('fullName designation institution type membershipId bio')
+      .lean();
+
+    if (!member) {
+      return { title: 'Member Not Found' };
+    }
+
+    const title = `${member.fullName} (${member.membershipId})`;
+    const description =
+      member.bio || `${member.designation} at ${member.institution} — Verified ${ORG.name} Member.`;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        type: 'profile',
+      },
+      twitter: {
+        card: 'summary',
+        title,
+        description,
+      },
+    };
+  } catch {
+    return { title: 'Member Profile' };
+  }
 }
 
 export default async function MemberPublicProfilePage({ params }: PageProps) {
@@ -165,6 +205,7 @@ export default async function MemberPublicProfilePage({ params }: PageProps) {
               This page is served through the official {ORG.name} directory and can be referenced at{' '}
               <Link href={publicUrl}>{publicUrl}</Link>.
             </p>
+            <PublicMemberQr membershipId={member.membershipId} />
           </article>
         </section>
       </div>

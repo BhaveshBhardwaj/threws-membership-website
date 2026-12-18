@@ -521,3 +521,35 @@ export async function verifyMember(
     return { success: false, error: "An unexpected error occurred during verification." };
   }
 }
+
+export async function bulkUpdateMemberStatus(
+  ids: string[],
+  status: "active" | "inactive" | "suspended"
+): Promise<ApiResponse<{ updatedCount: number }>> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    if (!ids.length) {
+      return { success: false, error: "No members selected" };
+    }
+
+    await dbConnect();
+
+    const result = await Member.updateMany(
+      { _id: { $in: ids } },
+      { $set: { status } }
+    );
+
+    return {
+      success: true,
+      data: { updatedCount: result.modifiedCount },
+      message: `Updated ${result.modifiedCount} member(s) to ${status}.`,
+    };
+  } catch (error) {
+    console.error("bulkUpdateMemberStatus error:", error);
+    return { success: false, error: "Failed to bulk update members" };
+  }
+}
