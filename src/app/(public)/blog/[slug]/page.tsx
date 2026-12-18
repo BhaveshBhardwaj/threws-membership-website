@@ -1,8 +1,9 @@
 import React from "react";
 import Link from "next/link";
 import { getPostBySlug, getPublishedPosts } from "@/actions/blog.actions";
-import { ArrowLeft, Calendar, User, Eye, BookOpen, Share2 } from "lucide-react";
+import { ArrowLeft, Calendar, User, Eye, BookOpen } from "lucide-react";
 import Card from "@/components/ui/Card";
+import ShareArticleButton from "@/components/blog/ShareArticleButton";
 import styles from "../page.module.css";
 import { notFound } from "next/navigation";
 
@@ -22,6 +23,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: res.data.title,
       description: res.data.excerpt,
       type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: res.data.title,
+      description: res.data.excerpt,
     },
   };
 }
@@ -183,21 +189,7 @@ export default async function BlogPostDetailPage({ params }: { params: Promise<{
                 </div>
 
                 <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.5rem",
-                    padding: "0.5rem 1rem",
-                    borderRadius: "6px",
-                    border: "1px solid var(--color-border)",
-                    background: "transparent",
-                    color: "var(--color-text-secondary)",
-                    cursor: "pointer",
-                    fontSize: "0.85rem",
-                    fontWeight: "600",
-                  }}>
-                    <Share2 size={14} /> Share
-                  </button>
+                  <ShareArticleButton title={post.title} />
                 </div>
               </div>
 

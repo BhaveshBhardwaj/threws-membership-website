@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Award, BookOpen, Briefcase, Calendar, ExternalLink, Globe, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -19,6 +20,44 @@ interface PageProps {
 function safeExternalUrl(value?: string, prefix = 'https://') {
   if (!value) return null;
   return value.startsWith('http') ? value : `${prefix}${value}`;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { membershipId } = await params;
+  try {
+    await dbConnect();
+    const member = await Member.findOne({
+      membershipId: { $regex: new RegExp(`^${membershipId}$`, 'i') },
+      status: 'active',
+    })
+      .select('fullName designation institution type membershipId bio')
+      .lean();
+
+    if (!member) {
+      return { title: 'Member Not Found' };
+    }
+
+    const title = `${member.fullName} (${member.membershipId})`;
+    const description =
+      member.bio || `${member.designation} at ${member.institution} — Verified ${ORG.name} Member.`;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        type: 'profile',
+      },
+      twitter: {
+        card: 'summary',
+        title,
+        description,
+      },
+    };
+  } catch {
+    return { title: 'Member Profile' };
+  }
 }
 
 export default async function MemberPublicProfilePage({ params }: PageProps) {
