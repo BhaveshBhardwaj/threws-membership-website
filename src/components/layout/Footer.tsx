@@ -56,6 +56,9 @@ export const Footer = () => {
             <ul className={styles.linkList}>
               <li><Link href="/about" className={styles.link}>About Us</Link></li>
               <li><Link href="/conferences" className={styles.link}>Conferences</Link></li>
+              <li><Link href="/events" className={styles.link}>Events</Link></li>
+              <li><Link href="/projects" className={styles.link}>Research Projects</Link></li>
+              <li><Link href="/publications" className={styles.link}>Publications</Link></li>
               <li><Link href="/blog" className={styles.link}>Blog and News</Link></li>
               <li><Link href="/contact" className={styles.link}>Contact</Link></li>
             </ul>
