@@ -2,7 +2,8 @@
 
 import dbConnect from "@/lib/db";
 import Application from "@/models/Application";
-import { auth } from "@/lib/auth";
+import { escapeRegex } from "@/lib/utils";
+import { requireAdmin } from "@/lib/require-admin";
 import { applicationSchema } from "@/lib/validations";
 import {
   sendApplicationNotification,
@@ -109,8 +110,8 @@ export async function getApplications(
   params: GetApplicationsParams = {}
 ): Promise<ApiResponse<IApplication[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -129,9 +130,9 @@ export async function getApplications(
     if (type) filter.type = type;
     if (search) {
       filter.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { institution: { $regex: search, $options: "i" } },
+        { fullName: { $regex: escapeRegex(search), $options: "i" } },
+        { email: { $regex: escapeRegex(search), $options: "i" } },
+        { institution: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -171,8 +172,8 @@ export async function updateApplicationStatus(
   adminNotes?: string
 ): Promise<ApiResponse<IApplication>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -185,7 +186,7 @@ export async function updateApplicationStatus(
 
     const updateData: Record<string, unknown> = {
       status,
-      reviewedBy: session.user.id,
+      reviewedBy: user.id,
       reviewedAt: new Date(),
       isAdminRead: true,
     };
@@ -250,8 +251,8 @@ export async function deleteApplication(
   applicationId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -279,8 +280,8 @@ export async function markApplicationAsRead(
   applicationId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -312,8 +313,8 @@ export async function retryApplicationEmail(
   applicationId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -360,8 +361,8 @@ export async function retryApplicationEmail(
 
 export async function getUnreadApplicationsCount(): Promise<ApiResponse<number>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

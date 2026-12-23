@@ -92,3 +92,8 @@ export function formatNumber(
   }
   return new Intl.NumberFormat("en-IN").format(num);
 }
+
+/** Makes text match itself in a regular expression. */
+export function escapeRegex(text: string): string {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

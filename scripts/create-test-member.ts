@@ -12,7 +12,7 @@ if (!uri) {
 }
 
 async function run() {
-  const client = new MongoClient(uri);
+  const client = new MongoClient(uri!);
   try {
     await client.connect();
     console.log("Connected to MongoDB...");

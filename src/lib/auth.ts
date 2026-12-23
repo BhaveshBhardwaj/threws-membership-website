@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 
 import authConfig from "@/lib/auth.config";
 import dbConnect from "@/lib/db";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import User from "@/models/User";
 
 export const {
@@ -20,13 +21,14 @@ export const {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+      async authorize(credentials, request) {
+        const { email, password } = credentials ?? {};
+        if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
           return null;
         }
-
-        const email = credentials.email as string;
-        const password = credentials.password as string;
+        if (!rateLimit(`login:${getClientIp(request.headers)}`, "login").success) {
+          return null;
+        }
 
         await dbConnect();
 

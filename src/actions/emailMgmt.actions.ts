@@ -2,7 +2,8 @@
 
 import dbConnect from "@/lib/db";
 import Member from "@/models/Member";
-import { auth } from "@/lib/auth";
+import { escapeRegex } from "@/lib/utils";
+import { requireAdmin } from "@/lib/require-admin";
 import {
   sendWelcomeOnboardingEmail,
   sendOrgEmailStatusChangeEmail,
@@ -23,8 +24,8 @@ export async function getOrgEmails(
   params: GetOrgEmailsParams = {}
 ): Promise<ApiResponse<MemberData[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -41,10 +42,10 @@ export async function getOrgEmails(
     
     if (search) {
       filter.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { orgEmail: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { membershipId: { $regex: search, $options: "i" } },
+        { fullName: { $regex: escapeRegex(search), $options: "i" } },
+        { orgEmail: { $regex: escapeRegex(search), $options: "i" } },
+        { email: { $regex: escapeRegex(search), $options: "i" } },
+        { membershipId: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -84,12 +85,12 @@ export async function updateOrgEmailStatus(
   status: "active" | "inactive" | "suspended"
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
-    const role = session.user.role;
+    const role = user.role;
     if (role !== "admin" && role !== "superadmin") {
       return { success: false, error: "Only authorized administrators can manage emails" };
     }
@@ -142,12 +143,12 @@ export async function updateOrgEmailForwarding(
   forwardTo: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
-    const role = session.user.role;
+    const role = user.role;
     if (role !== "admin" && role !== "superadmin") {
       return { success: false, error: "Only authorized administrators can manage forwarding" };
     }
@@ -186,8 +187,8 @@ export async function resendWelcomeEmail(
   memberId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

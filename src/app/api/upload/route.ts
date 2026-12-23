@@ -1,22 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
 
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "application/pdf", // Allow PDF for resumes
-]);
+// The extension decides how the file is served, so it comes from the content and never from the client.
+const FILE_TYPES: { extension: string; type: string; matches: (bytes: Buffer) => boolean }[] = [
+  { extension: ".jpg", type: "image/jpeg", matches: (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) },
+  { extension: ".png", type: "image/png", matches: (b) => b.toString("latin1", 1, 4) === "PNG" && b[0] === 0x89 },
+  { extension: ".gif", type: "image/gif", matches: (b) => /^GIF8[79]a/.test(b.toString("latin1", 0, 6)) },
+  {
+    extension: ".webp",
+    type: "image/webp",
+    matches: (b) => b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP",
+  },
+  { extension: ".pdf", type: "application/pdf", matches: (b) => b.toString("latin1", 0, 5) === "%PDF-" }, // Resumes
+];
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(req: NextRequest) {
   try {
     // Basic rate limit for public uploads
-    const ip = req.headers.get("x-forwarded-for") || "unknown";
+    const ip = getClientIp(req.headers);
     const { success } = rateLimit(ip, "upload");
     
     if (!success) {
@@ -29,20 +34,9 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
 
-    if (!file) {
+    if (!file || typeof file === "string") {
       return NextResponse.json(
         { success: false, error: "No file provided" },
-        { status: 400 }
-      );
-    }
-
-    // Validate MIME type
-    if (!ALLOWED_TYPES.has(file.type)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Invalid file type "${file.type}". Allowed: jpg, png, webp, gif`,
-        },
         { status: 400 }
       );
     }
@@ -58,21 +52,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const fileType = FILE_TYPES.find(({ type, matches }) => type === file.type && matches(buffer));
+    if (!fileType) {
+      return NextResponse.json(
+        { success: false, error: "Invalid file. Allowed: jpg, png, webp, gif, pdf" },
+        { status: 400 }
+      );
+    }
+
     // Build a unique filename
-    const ext = path.extname(file.name) || `.${file.type.split("/")[1]}`;
     const baseName = path
-      .basename(file.name, ext)
+      .basename(file.name, path.extname(file.name))
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .slice(0, 50);
-    const uniqueName = `${baseName}-${Date.now()}${ext}`;
+    const uniqueName = `${baseName}-${Date.now()}${fileType.extension}`;
 
     // Ensure upload directory exists
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
 
     // Write file to disk
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
     const filePath = path.join(uploadDir, uniqueName);
     await writeFile(filePath, buffer);
 

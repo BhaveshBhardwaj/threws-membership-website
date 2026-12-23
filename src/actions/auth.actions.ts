@@ -16,7 +16,7 @@ export async function signUpUser(formData: {
   try {
     const { name, email, password } = formData;
 
-    if (!name || !email || !password) {
+    if ([name, email, password].some((value) => typeof value !== "string" || !value.trim())) {
       return { success: false, error: "Please fill in all fields" };
     }
 

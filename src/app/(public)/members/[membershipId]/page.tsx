@@ -1,3 +1,4 @@
+import { escapeRegex } from '@/lib/utils';
 import React from 'react';
 import Link from 'next/link';
 import { Award, BookOpen, Briefcase, Calendar, ExternalLink, Globe, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
@@ -26,7 +27,7 @@ export default async function MemberPublicProfilePage({ params }: PageProps) {
   await dbConnect();
 
   const member = await Member.findOne({
-    membershipId: { $regex: new RegExp(`^${membershipId}$`, 'i') },
+    membershipId: { $regex: new RegExp(`^${escapeRegex(decodeURIComponent(membershipId))}$`, 'i') },
     status: 'active',
   }).lean();
 

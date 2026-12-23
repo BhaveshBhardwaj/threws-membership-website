@@ -2,7 +2,8 @@
 
 import dbConnect from "@/lib/db";
 import BlogPost from "@/models/BlogPost";
-import { auth } from "@/lib/auth";
+import { escapeRegex } from "@/lib/utils";
+import { requireAdmin } from "@/lib/require-admin";
 import { blogPostSchema } from "@/lib/validations";
 import { slugify } from "@/lib/utils";
 import type { ApiResponse, BlogPostData } from "@/types";
@@ -34,9 +35,9 @@ export async function getPublishedPosts(
     if (category) filter.category = category;
     if (search) {
       filter.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { tags: { $regex: search, $options: "i" } },
-        { excerpt: { $regex: search, $options: "i" } },
+        { title: { $regex: escapeRegex(search), $options: "i" } },
+        { tags: { $regex: escapeRegex(search), $options: "i" } },
+        { excerpt: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -109,8 +110,8 @@ export async function getAllPosts(
   params: GetAllPostsParams = {}
 ): Promise<ApiResponse<BlogPostData[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -122,8 +123,8 @@ export async function getAllPosts(
     if (status) filter.status = status;
     if (search) {
       filter.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { tags: { $regex: search, $options: "i" } },
+        { title: { $regex: escapeRegex(search), $options: "i" } },
+        { tags: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -161,8 +162,8 @@ export async function createPost(
   data: Omit<BlogPostData, "_id" | "slug" | "views" | "createdAt" | "updatedAt">
 ): Promise<ApiResponse<BlogPostData>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -215,8 +216,8 @@ export async function updatePost(
   data: Partial<BlogPostData>
 ): Promise<ApiResponse<BlogPostData>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -282,8 +283,8 @@ export async function deletePost(
   postId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

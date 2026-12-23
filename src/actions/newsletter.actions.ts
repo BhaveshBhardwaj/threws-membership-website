@@ -2,7 +2,7 @@
 
 import dbConnect from "@/lib/db";
 import NewsletterSubscriber from "@/models/NewsletterSubscriber";
-import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/require-admin";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 import type { ApiResponse } from "@/types";
@@ -78,8 +78,8 @@ export async function getNewsletterSubscribers(): Promise<
   ApiResponse<any[]>
 > {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -106,8 +106,8 @@ export async function toggleNewsletterSubscription(
   isActive: boolean
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

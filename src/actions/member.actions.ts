@@ -1,18 +1,26 @@
 "use server";
 
+import { randomInt } from "crypto";
+import { headers } from "next/headers";
+
 import dbConnect from "@/lib/db";
 import Member from "@/models/Member";
 import Application from "@/models/Application";
 import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/require-admin";
 import { memberSchema } from "@/lib/validations";
-import { generateMembershipId } from "@/lib/utils";
+import { escapeRegex, generateMembershipId } from "@/lib/utils";
 import {
   sendWelcomeOnboardingEmail,
   sendWelcomeApprovalEmail,
   sendMemberStatusChangeEmail,
 } from "@/lib/email";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import type { ApiResponse, MemberData } from "@/types";
 import type { IMember } from "@/models/Member";
+
+const PUBLIC_FIELDS =
+  "fullName membershipId type status institution designation department researchAreas photoUrl bio joinedAt";
 
 /* ────────── Admin: Get Members (search / filter / paginate) ────────── */
 
@@ -28,8 +36,8 @@ export async function getMembers(
   params: GetMembersParams = {}
 ): Promise<ApiResponse<MemberData[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -42,10 +50,10 @@ export async function getMembers(
     if (status) filter.status = status;
     if (search) {
       filter.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { membershipId: { $regex: search, $options: "i" } },
-        { institution: { $regex: search, $options: "i" } },
+        { fullName: { $regex: escapeRegex(search), $options: "i" } },
+        { email: { $regex: escapeRegex(search), $options: "i" } },
+        { membershipId: { $regex: escapeRegex(search), $options: "i" } },
+        { institution: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -82,8 +90,8 @@ export async function createMemberFromApplication(
   applicationId: string
 ): Promise<ApiResponse<MemberData>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -166,8 +174,8 @@ export async function updateMember(
   data: Partial<MemberData>
 ): Promise<ApiResponse<MemberData>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -231,12 +239,12 @@ export async function deleteMember(
   memberId: string
 ): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
-    if (session.user.role !== "superadmin") {
+    if (user.role !== "superadmin") {
       return { success: false, error: "Only superadmins can delete members" };
     }
 
@@ -279,10 +287,10 @@ export async function getPublicMembers(
     if (type) filter.type = type;
     if (search) {
       filter.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { institution: { $regex: search, $options: "i" } },
-        { designation: { $regex: search, $options: "i" } },
-        { researchAreas: { $regex: search, $options: "i" } },
+        { fullName: { $regex: escapeRegex(search), $options: "i" } },
+        { institution: { $regex: escapeRegex(search), $options: "i" } },
+        { designation: { $regex: escapeRegex(search), $options: "i" } },
+        { researchAreas: { $regex: escapeRegex(search), $options: "i" } },
       ];
     }
 
@@ -290,7 +298,7 @@ export async function getPublicMembers(
 
     const [members, total] = await Promise.all([
       Member.find(filter)
-        .select("fullName membershipId type institution designation department researchAreas photoUrl bio joinedAt")
+        .select(PUBLIC_FIELDS)
         .sort({ joinedAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -439,8 +447,8 @@ export async function selfProvisionOrgEmail(): Promise<ApiResponse<MemberData>> 
     // Generate secure, unique Email Password
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#%";
     let orgEmailPassword = "wr-";
-    for (let i = 0; i < 8; i++) {
-      orgEmailPassword += chars.charAt(Math.floor(Math.random() * chars.length));
+    for (let i = 0; i < 16; i++) {
+      orgEmailPassword += chars[randomInt(chars.length)];
     }
 
     // Save in database
@@ -490,23 +498,31 @@ export async function verifyMember(
   query: string
 ): Promise<ApiResponse<MemberData>> {
   try {
-    if (!query || !query.trim()) {
+    if (typeof query !== "string" || !query.trim()) {
       return { success: false, error: "Please enter a Member ID or Email." };
     }
 
     await dbConnect();
 
-    const cleanQuery = query.trim();
+    const ip = getClientIp(await headers());
+    if (!rateLimit(`verify:${ip}`, "general").success) {
+      return { success: false, error: "Too many requests. Please try again in a minute." };
+    }
+
+    const exactQuery = new RegExp(`^${escapeRegex(query.trim())}$`, "i");
 
     // Search for active member by membershipId, email, or orgEmail
     const member = await Member.findOne({
       status: "active",
       $or: [
-        { membershipId: { $regex: new RegExp(`^${cleanQuery}$`, "i") } },
-        { email: { $regex: new RegExp(`^${cleanQuery}$`, "i") } },
-        { orgEmail: { $regex: new RegExp(`^${cleanQuery}$`, "i") } },
+        { membershipId: exactQuery },
+        { email: exactQuery },
+        { orgEmail: exactQuery },
       ],
-    }).lean();
+    })
+      // The page is public, so this must never return contact details or credentials.
+      .select(PUBLIC_FIELDS)
+      .lean();
 
     if (!member) {
       return { success: false, error: "No active member found with this ID or Email." };

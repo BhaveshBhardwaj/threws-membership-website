@@ -5,7 +5,7 @@ import CMSSection from "@/models/CMSSection";
 import Project from "@/models/Project";
 import Event from "@/models/Event";
 import Testimonial from "@/models/Testimonial";
-import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/require-admin";
 import type { ApiResponse } from "@/types";
 
 /* =========================================================================
@@ -50,8 +50,8 @@ export async function updateCMSSection(
   }
 ): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -101,8 +101,8 @@ export async function createProject(data: {
   featured?: boolean;
 }): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -134,8 +134,8 @@ export async function updateProject(
   }>
 ): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -159,8 +159,8 @@ export async function updateProject(
 
 export async function deleteProject(id: string): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -204,8 +204,8 @@ export async function createEvent(data: {
   link?: string;
 }): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -239,8 +239,8 @@ export async function updateEvent(
   }>
 ): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -269,8 +269,8 @@ export async function updateEvent(
 
 export async function deleteEvent(id: string): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -314,8 +314,8 @@ export async function createTestimonial(data: {
   featured?: boolean;
 }): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -346,8 +346,8 @@ export async function updateTestimonial(
   }>
 ): Promise<ApiResponse<any>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -371,8 +371,8 @@ export async function updateTestimonial(
 
 export async function deleteTestimonial(id: string): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

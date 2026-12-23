@@ -2,7 +2,7 @@
 
 import fs from "fs/promises";
 import path from "path";
-import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/require-admin";
 import type { ApiResponse } from "@/types";
 
 export interface MediaFile {
@@ -16,8 +16,8 @@ export interface MediaFile {
 
 export async function getMediaFiles(): Promise<ApiResponse<MediaFile[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -68,8 +68,8 @@ export async function getMediaFiles(): Promise<ApiResponse<MediaFile[]>> {
 
 export async function deleteMediaFile(filename: string): Promise<ApiResponse> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 

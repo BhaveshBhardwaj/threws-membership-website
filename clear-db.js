@@ -2,8 +2,18 @@ require('dotenv').config({path: '.env.local'});
 const mongoose = require('mongoose');
 
 async function clearDb() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error('Set MONGODB_URI in .env.local');
+  // The address without its user name and password
+  const target = uri.replace(/^(.*?:\/\/)(?:.*@)?/, '$1').split('?')[0];
+  if (process.argv[2] !== '--yes') {
+    console.log(`This permanently deletes all members, applications, projects and publications in ${target}`);
+    console.log('Run "node clear-db.js --yes" to do it.');
+    return;
+  }
+
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await mongoose.connect(uri);
     const db = mongoose.connection.db;
     
     console.log('Connected to database. Clearing collections...');
@@ -43,4 +53,7 @@ async function clearDb() {
   }
 }
 
-clearDb();
+clearDb().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

@@ -2,7 +2,7 @@
 
 import dbConnect from "@/lib/db";
 import SiteSettings from "@/models/SiteSettings";
-import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/require-admin";
 import { siteSettingSchema } from "@/lib/validations";
 import type { ApiResponse, SiteSettingData } from "@/types";
 
@@ -10,8 +10,8 @@ import type { ApiResponse, SiteSettingData } from "@/types";
 
 export async function getSettings(): Promise<ApiResponse<SiteSettingData[]>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -37,12 +37,12 @@ export async function updateSetting(
   data: SiteSettingData
 ): Promise<ApiResponse<SiteSettingData>> {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const user = await requireAdmin();
+    if (!user) {
       return { success: false, error: "Unauthorized" };
     }
 
-    if (session.user.role !== "superadmin") {
+    if (user.role !== "superadmin") {
       return { success: false, error: "Only superadmins can modify settings" };
     }
 
@@ -79,12 +79,16 @@ export async function updateSetting(
   }
 }
 
-/* ────────── Public: Get a Single Setting by Key ────────────────────── */
+/* ────────── Admin: Get a Single Setting by Key ────────────────────── */
 
 export async function getSetting(
   key: string
 ): Promise<ApiResponse<SiteSettingData>> {
   try {
+    if (!(await requireAdmin())) {
+      return { success: false, error: "Unauthorized" };
+    }
+
     await dbConnect();
 
     const setting = await SiteSettings.findOne({
